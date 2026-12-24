@@ -5,6 +5,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
@@ -21,6 +22,10 @@ public class Main extends ApplicationAdapter {
     private final Vector3 pointerWorld = new Vector3();
     private float rectX = 100f, rectY = 100f, rectW = 80f, rectH = 80f;
     private float dt = 0.0f, targetX, targetY;
+    private final float orbitRadius = 80f;
+    private final float tipLength = 25f;
+    private final float triangleHalfWidth = 25f;
+    private final Vector2 triangleTip = new Vector2(), triangleLeft = new Vector2(), triangleRight = new Vector2();
 
 
     @Override
@@ -67,13 +72,22 @@ public class Main extends ApplicationAdapter {
         float alpha = 1f - (float) Math.exp(-followSpeed * dt);
         
         if (camera != null) {
-            camera.update();
+            pointerWorld.set(Gdx.input.getX(), Gdx.input.getY(), 0f);
+            viewport.unproject(pointerWorld);
             camera.position.x += (targetX - camera.position.x) * alpha;
             camera.position.y += (targetY - camera.position.y) * alpha;
+            camera.update();
             updatePlayerPos();
             
             shapeRenderer.setProjectionMatrix(camera.combined);
         }
+        float angle = (float)Math.atan2(pointerWorld.y - targetY, pointerWorld.x - targetX);
+        float dirX = (float) Math.cos(angle);
+        float dirY = (float) Math.sin(angle);
+        float perpX = -dirY;
+        float perpY = dirX;
+        float baseX = targetX + dirX * orbitRadius;
+        float baseY = targetY + dirY * orbitRadius;
         
         // 1. Draw the grid using ShapeType.Line
         float worldWidth = viewport.getWorldWidth();
@@ -97,6 +111,14 @@ public class Main extends ApplicationAdapter {
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
         shapeRenderer.setColor(Color.RED);
         shapeRenderer.rect(rectX, rectY, rectW, rectH);
+        triangleTip.x = baseX + dirX * tipLength;
+        triangleTip.y = baseY + dirY * tipLength;
+        
+        triangleLeft.x = baseX + perpX * triangleHalfWidth;
+        triangleLeft.y = baseY + perpY * triangleHalfWidth;
+        triangleRight.x = baseX - perpX * triangleHalfWidth;
+        triangleRight.y = baseY - perpY * triangleHalfWidth;
+        shapeRenderer.triangle(triangleLeft.x, triangleLeft.y, triangleTip.x, triangleTip.y, triangleRight.x, triangleRight.y);
         shapeRenderer.end();
     }
 
