@@ -26,6 +26,19 @@ public class Main extends ApplicationAdapter {
     private final float tipLength = 25f;
     private final float triangleHalfWidth = 25f;
     private final Vector2 triangleTip = new Vector2(), triangleLeft = new Vector2(), triangleRight = new Vector2();
+    
+    private static final int MAX_BULLETS = 256;
+    private final boolean[] bulletActive = new boolean[MAX_BULLETS];
+    private final float[] bulletX = new float[MAX_BULLETS];
+    private final float[] bulletY = new float[MAX_BULLETS];
+    private final float[] bulletVx = new float[MAX_BULLETS];
+    private final float[] bulletVy = new float[MAX_BULLETS];
+    private final float[] bulletLife = new float[MAX_BULLETS];
+
+    private final float bulletSpeed = 1100f;
+    private final float fireCooldown = 0.14f;
+    private final float bulletRadius = 8f;
+    private float fireTimer = 0f;
 
 
     @Override
@@ -55,7 +68,40 @@ public class Main extends ApplicationAdapter {
          rectX += dx * 600 * dt;
          rectY += dy * 600 * dt;
      }
-     
+    private void tryFireBullet(float spawnX, float spawnY, float dirX, float dirY) {
+        if (fireTimer > 0f) return;
+
+        for (int i = 0; i < MAX_BULLETS; i++) {
+            if (!bulletActive[i]) {
+                bulletActive[i] = true;
+                bulletX[i] = spawnX;
+                bulletY[i] = spawnY;
+                bulletVx[i] = dirX * bulletSpeed;
+                bulletVy[i] = dirY * bulletSpeed;
+                bulletLife[i] = 1.5f; // seconds before despawn
+                fireTimer = fireCooldown;
+                return;
+            }
+        }
+    }
+
+    private void updateBullets(float frameDt) {
+        if (fireTimer > 0f) {
+            fireTimer -= frameDt;
+        }
+
+        for (int i = 0; i < MAX_BULLETS; i++) {
+            if (!bulletActive[i]) continue;
+
+            bulletX[i] += bulletVx[i] * frameDt;
+            bulletY[i] += bulletVy[i] * frameDt;
+            bulletLife[i] -= frameDt;
+
+            if (bulletLife[i] <= 0f) {
+                bulletActive[i] = false;
+            }
+        }
+    }
     @Override
     public void resize(int width, int height) {
         viewport.update(width, height, false);
@@ -63,6 +109,7 @@ public class Main extends ApplicationAdapter {
 
     @Override
     public void render() {
+        float frameDt = Math.min(Gdx.graphics.getDeltaTime(), 0.05f);
         ScreenUtils.clear(0.15f, 0.15f, 0.2f, 1f);
         dt = Gdx.graphics.getDeltaTime();
         
@@ -78,6 +125,7 @@ public class Main extends ApplicationAdapter {
             camera.position.y += (targetY - camera.position.y) * alpha;
             camera.update();
             updatePlayerPos();
+            updateBullets(frameDt);
             
             shapeRenderer.setProjectionMatrix(camera.combined);
         }
@@ -113,6 +161,14 @@ public class Main extends ApplicationAdapter {
         shapeRenderer.rect(rectX, rectY, rectW, rectH);
         triangleTip.x = baseX + dirX * tipLength;
         triangleTip.y = baseY + dirY * tipLength;
+        if (Gdx.input.isButtonPressed(Input.Buttons.LEFT)) 
+            tryFireBullet(triangleTip.x, triangleTip.y, dirX, dirY);
+        shapeRenderer.setColor(Color.YELLOW);
+        for (int i = 0; i < MAX_BULLETS; i++) {
+            if (bulletActive[i]) {
+                shapeRenderer.circle(bulletX[i], bulletY[i], bulletRadius);
+            }
+        }
         
         triangleLeft.x = baseX + perpX * triangleHalfWidth;
         triangleLeft.y = baseY + perpY * triangleHalfWidth;
